@@ -1,0 +1,79 @@
+# Red Educativa Comunitaria · ECA
+
+Aplicación web progresiva (PWA) para coordinación de microrregiones y seguimiento de solicitudes por parte del ECA.
+
+**Repositorio:** https://github.com/MarioAntonioCM/red-educativa-comunitaria-eca  
+**Rama de trabajo:** `main`  
+**Hosting previsto:** Netlify  
+**Autenticación y datos:** Firebase Authentication (Google) y Cloud Firestore.
+
+## Qué incluye esta primera entrega
+
+- Inicio de sesión con Google mediante Firebase Authentication.
+- Perfil privado de la cuenta ECA.
+- Alta, consulta, archivo, reactivación y eliminación de microrregiones.
+- Registro de solicitudes con tipo, prioridad, microrregión, fecha límite y descripción.
+- Seguimiento manual del estado de las solicitudes.
+- Panel con indicadores y actividad reciente.
+- Diseño adaptable a celular y escritorio.
+- Instalación como PWA y caché básica de la aplicación.
+- Reglas iniciales de Firestore con acceso privado por usuario.
+
+## Importante: alcance real de esta versión
+
+Esta es la **primera versión funcional de la base ECA**, no la integración terminada entre ECA y Control Educativo Comunitario.
+
+En esta entrega:
+- Las microrregiones y solicitudes se guardan en Firestore dentro del espacio privado de la cuenta ECA.
+- El directorio EC todavía no recibe vínculos reales.
+- Las solicitudes todavía no se envían a la aplicación EC.
+- No se generan invitaciones operativas ni se comparten archivos.
+- No hay notificaciones push ni sincronización entre aplicaciones todavía.
+
+La interfaz informa expresamente cuando una acción aún no está conectada, para evitar dar por enviado algo que no se ha enviado. El EC conservará siempre el control para aceptar vínculos, preparar documentos y autorizar qué comparte.
+
+## Configuración Firebase requerida
+
+El proyecto Firebase usado es `red-educativa-comunitaria`, con la aplicación web `REC-Web`.
+
+Antes de iniciar sesión desde el dominio de Netlify:
+
+1. Abre Firebase Console y selecciona el proyecto **Red Educativa Comunitaria**.
+2. En **Authentication → Configuración → Dominios autorizados**, agrega el dominio exacto asignado por Netlify (por ejemplo, `tu-sitio.netlify.app`). No agregues una URL con rutas; solo el dominio.
+3. Confirma en **Authentication → Método de acceso** que Google esté habilitado.
+4. En **Firestore Database → Reglas**, publica el contenido de `firestore.rules` de este repositorio.
+
+Las reglas incluidas permiten a cada usuario autenticado acceder únicamente a `users/{su propio UID}` y sus subcolecciones `regions` y `requests`. Todo lo demás queda denegado. No se debe abrir Firestore con reglas públicas.
+
+> La configuración web de Firebase contiene una API key de identificación de proyecto, no una contraseña. La protección real de los datos depende de Authentication y de las reglas de Firestore. Nunca publiques claves privadas de cuentas de servicio.
+
+## Publicar en Netlify
+
+1. En Netlify, crea un sitio nuevo importando este repositorio de GitHub.
+2. Selecciona la rama `main`.
+3. Como es una aplicación estática sin proceso de compilación, deja vacío el comando de build.
+4. Usa `.` como directorio de publicación.
+5. Despliega el sitio.
+6. Copia el dominio generado y agrégalo a los dominios autorizados de Firebase Authentication como se indica arriba.
+
+Cada actualización confirmada en `main` puede activar un nuevo despliegue automático si la integración Git está habilitada.
+
+## Estructura
+
+- `index.html`: interfaz y lógica de la aplicación.
+- `manifest.webmanifest`: configuración instalable de la PWA.
+- `sw.js`: service worker y caché básica del shell.
+- `icons/icon.svg`: identidad visual.
+- `firestore.rules`: reglas iniciales de seguridad de Firestore.
+
+## Instalación en Android
+
+Abre el dominio HTTPS de Netlify en Chrome → menú ⋮ → **Instalar aplicación** o **Añadir a pantalla de inicio** (el texto puede variar).
+
+## Privacidad y límites
+
+No cargues información personal de niñas, niños o adolescentes en esta etapa. El módulo de directorio y el intercambio de documentos aún no están habilitados. La futura vinculación EC–ECA deberá usar consentimiento explícito, permisos por microrregión y acceso únicamente a los documentos que el EC decida compartir.
+
+## Proyecto independiente
+
+Desarrollado como herramienta independiente de organización y comunicación. No es una aplicación oficial ni está afiliada institucionalmente a CONAFE.
