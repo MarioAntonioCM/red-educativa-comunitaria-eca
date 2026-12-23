@@ -1,24 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Primera etapa: cada ECA solo puede leer y modificar su propio espacio.
-    // No se permite acceso público ni lectura cruzada entre cuentas.
+    // Perfil privado: cada cuenta ECA administra únicamente su propio espacio.
     match /users/{userId} {
       allow read, create, update, delete: if request.auth != null
         && request.auth.uid == userId;
 
-      match /regions/{regionId} {
+      // Registros internos de organización y acompañamiento ECA.
+      // No habilita acceso de EC ni intercambio entre cuentas.
+      match /{collectionName}/{recordId} {
         allow read, create, update, delete: if request.auth != null
-          && request.auth.uid == userId;
-      }
-
-      match /requests/{requestId} {
-        allow read, create, update, delete: if request.auth != null
-          && request.auth.uid == userId;
+          && request.auth.uid == userId
+          && collectionName in [
+            'regions',
+            'requests',
+            'communities',
+            'visits',
+            'documents',
+            'collegiates',
+            'apec',
+            'agreements',
+            'projects',
+            'training',
+            'reports'
+          ];
       }
     }
 
-    // Denegar por defecto cualquier colección que no esté definida arriba.
+    // Denegar por defecto cualquier ruta no contemplada.
     match /{document=**} {
       allow read, write: if false;
     }
