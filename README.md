@@ -12,8 +12,14 @@ Aplicación web progresiva (PWA) para coordinación de microrregiones y seguimie
 - Inicio de sesión con Google mediante Firebase Authentication.
 - Perfil privado de la cuenta ECA.
 - Alta, consulta, archivo, reactivación y eliminación de microrregiones.
-- Registro de solicitudes con tipo, prioridad, microrregión, fecha límite y descripción.
-- Seguimiento manual del estado de las solicitudes.
+- Registro de comunidades y servicios vinculados a una microrregión.
+- Bitácora de visitas: planeación, actividades, asesoría, Relación Tutora, reflexión y acuerdos.
+- Control de fichas documentales y RPT: tipo, remitente, recepción y revisión (sin carga de archivos todavía).
+- Organización de colegiados microrregionales, participantes, temas, memoria y acuerdos.
+- Registro de información de APEC, asambleas, mesa directiva y convenios.
+- Seguimiento de acuerdos, proyectos comunitarios, redes de aprendizaje y formación de la ECA.
+- Preparación de concentrados y reportes para ECAR (sin envío automático).
+- Registro de solicitudes internas con tipo, prioridad, microrregión y fecha límite.
 - Panel con indicadores y actividad reciente.
 - Diseño adaptable a celular y escritorio.
 - Instalación como PWA y caché básica de la aplicación.
@@ -24,7 +30,8 @@ Aplicación web progresiva (PWA) para coordinación de microrregiones y seguimie
 Esta es la **primera versión funcional de la base ECA**, no la integración terminada entre ECA y Control Educativo Comunitario.
 
 En esta entrega:
-- Las microrregiones y solicitudes se guardan en Firestore dentro del espacio privado de la cuenta ECA.
+- Los registros de microrregiones, comunidades, visitas, fichas documentales, colegiados, APEC, acuerdos, proyectos, formación, reportes y solicitudes se guardan en Firestore dentro del espacio privado de la cuenta ECA.
+- Los registros documentales son fichas de control; todavía no se cargan ni transfieren archivos.
 - El directorio EC todavía no recibe vínculos reales.
 - Las solicitudes todavía no se envían a la aplicación EC.
 - No se generan invitaciones operativas ni se comparten archivos.
@@ -43,7 +50,7 @@ Antes de iniciar sesión desde el dominio de Netlify:
 3. Confirma en **Authentication → Método de acceso** que Google esté habilitado.
 4. En **Firestore Database → Reglas**, publica el contenido de `firestore.rules` de este repositorio.
 
-Las reglas incluidas permiten a cada usuario autenticado acceder únicamente a `users/{su propio UID}` y sus subcolecciones `regions` y `requests`. Todo lo demás queda denegado. No se debe abrir Firestore con reglas públicas.
+Las reglas incluidas permiten a cada usuario autenticado acceder únicamente a `users/{su propio UID}` y a las subcolecciones de trabajo enumeradas en `firestore.rules`. Todo lo demás queda denegado. No se debe abrir Firestore con reglas públicas.
 
 > La configuración web de Firebase contiene una API key de identificación de proyecto, no una contraseña. La protección real de los datos depende de Authentication y de las reglas de Firestore. Nunca publiques claves privadas de cuentas de servicio.
 
@@ -72,7 +79,7 @@ Abre el dominio HTTPS de Netlify en Chrome → menú ⋮ → **Instalar aplicaci
 
 ## Privacidad y límites
 
-No cargues información personal de niñas, niños o adolescentes en esta etapa. El módulo de directorio y el intercambio de documentos aún no están habilitados. La futura vinculación EC–ECA deberá usar consentimiento explícito, permisos por microrregión y acceso únicamente a los documentos que el EC decida compartir.
+No cargues información personal sensible de niñas, niños o adolescentes. Los registros de visitas y acompañamiento deben centrarse en la práctica educativa y evitar datos innecesarios de estudiantes. El directorio EC, las invitaciones y el intercambio real de documentos aún no están habilitados. Las fichas documentales no almacenan archivos. La futura vinculación EC–ECA deberá usar consentimiento explícito, permisos por microrregión y acceso únicamente a los documentos que el EC decida compartir.
 
 ## Proyecto independiente
 
