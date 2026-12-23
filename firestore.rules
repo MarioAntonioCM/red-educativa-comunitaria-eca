@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Primera etapa: cada ECA solo puede leer y modificar su propio espacio.
+    // No se permite acceso público ni lectura cruzada entre cuentas.
+    match /users/{userId} {
+      allow read, create, update, delete: if request.auth != null
+        && request.auth.uid == userId;
+
+      match /regions/{regionId} {
+        allow read, create, update, delete: if request.auth != null
+          && request.auth.uid == userId;
+      }
+
+      match /requests/{requestId} {
+        allow read, create, update, delete: if request.auth != null
+          && request.auth.uid == userId;
+      }
+    }
+
+    // Denegar por defecto cualquier colección que no esté definida arriba.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
