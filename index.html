@@ -131,7 +131,7 @@ async function regionDetail(id){
  $("#ecaCopyInvite")?.addEventListener("click",()=>copyText(inviteUrl,"Enlace"));
  $("#ecaCopyCode")?.addEventListener("click",()=>copyText(r.inviteCode,"Código"));
  $("#ecaShareInvite")?.addEventListener("click",async()=>{const payload={title:"Invitación a microrregión",text:"Te invito a incorporarte a la microrregión "+r.name+" como Educador Comunitario. Abre este enlace para aceptar la invitación:",url:inviteUrl};try{if(navigator.share)await navigator.share(payload);else await navigator.clipboard.writeText(inviteUrl);toast("Invitación lista para compartir.");}catch(e){if(e.name!=="AbortError")copyText(inviteUrl,"Enlace");}});
- document.querySelectorAll("[data-ec-actions]").forEach(b=>b.onclick=()=>{const m=members.find(x=>x.id===b.dataset.ecActions);if(m)educatorActions(r,m)});
+ document.querySelectorAll("[data-ec-actions]").forEach(b=>b.onclick=()=>{const m=members.find(x=>x.id===b.dataset.ecActions);if(m)educatorActions({...r,sharedRegionId:sharedId},m)});
  const acts=$(".modal-actions");const btn=document.createElement("button");btn.className="btn";btn.textContent=r.status==="archived"?"Reactivar":"Archivar";btn.onclick=async()=>{try{await updateDoc(doc(db,"users",uid(),"regions",id),{status:r.status==="archived"?"active":"archived",updatedAt:serverTimestamp()});r.status=r.status==="archived"?"active":"archived";$("#modal-root").innerHTML="";toast("Microrregión actualizada");renderPage()}catch(e){toast(errorText(e))}};acts.prepend(btn);
 }
 const individualActions=[
@@ -166,7 +166,7 @@ function individualRequestModal(region,member,action){
 }
 async function renderEducatorsPage(main){
  main.innerHTML=head("DIRECTORIO","Educadores Comunitarios","Consulta a los EC que se han incorporado a tus microrregiones.")+'<div class="notice">Los datos visibles se limitan al nombre y la vinculación. Los expedientes y documentos de alumnos no se comparten automáticamente.</div><div id="eca-educators-list" class="grid"><div class="card muted">Consultando educadores vinculados…</div></div>';
- const all=[];for(const region of regions.filter(r=>r.status!=="archived")){const result=await getRegionMembers(region);result.members.forEach(member=>all.push({region,member}));}
+ const all=[];for(const region of regions.filter(r=>r.status!=="archived")){const result=await getRegionMembers(region);const linkedRegion={...region,sharedRegionId:result.sharedId||sharedRegionId(region)};result.members.forEach(member=>all.push({region:linkedRegion,member}));}
  const host=$("#eca-educators-list");if(!host)return;
  if(!all.length){host.innerHTML=empty("♙","Aún no aparecen educadores vinculados","Abre la microrregión y verifica que el EC haya aceptado la invitación. Si ya se incorporó, actualiza la página para volver a consultar.");return;}
  host.innerHTML=all.map(({region,member})=>'<div class="list-row"><div class="row-main"><div class="region-mark">'+esc(initials(member.name||"EC"))+'</div><div><strong>'+esc(member.name||"Educador Comunitario")+'</strong><small>'+esc(region.name)+(region.community?" · "+esc(region.community):"")+'</small><small>Vinculación activa</small></div></div><button class="btn small primary" type="button" data-global-ec="'+esc(region.id)+'" data-member="'+esc(member.id)+'">Acciones</button></div>').join("");
@@ -188,14 +188,14 @@ const requestCatalog=[
 async function requestModal(){
  const active=regions.filter(r=>r.status!=="archived");
  if(!active.length){toast("Primero crea una microrregión activa.");return;}
- const memberMap={};
- for(const r of active){try{const result=await getRegionMembers(r);memberMap[r.id]=result.members;}catch(e){memberMap[r.id]=[];}}
+ const memberMap={},sharedIdMap={};
+ for(const r of active){try{const result=await getRegionMembers(r);memberMap[r.id]=result.members;sharedIdMap[r.id]=result.sharedId||sharedRegionId(r);}catch(e){memberMap[r.id]=[];sharedIdMap[r.id]=sharedRegionId(r);}}
  const regionOptions=active.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join("");
  const catalogHtml=requestCatalog.map(g=>'<section class="request-category"><strong>'+esc(g.group)+'</strong><div class="request-checks">'+g.items.map(item=>'<label class="request-check"><input type="checkbox" name="requestedDocuments" value="'+esc(item)+'"><span>'+esc(item)+'</span></label>').join("")+'</div></section>').join("");
  const first=active[0],people=(memberMap[first.id]||[]);
  const peopleHtml=people.length?people.map(m=>'<label class="request-person"><input type="checkbox" name="recipientUids" value="'+esc(m.id)+'"><span>'+esc(m.name||"Educador Comunitario")+'</span></label>').join(""):'<div class="muted">No hay educadores vinculados a esta microrregión.</div>';
  showModal("Solicitar documentos a educadores",'<form id="modal-form" class="form-grid"><div class="field full"><label>Asunto de la solicitud *</label><input name="title" required maxlength="120" placeholder="Ej. Entrega de documentación del periodo"></div><div class="field"><label>Microrregión *</label><select name="regionId" id="bulk-region" required>'+regionOptions+'</select></div><div class="field"><label>Fecha límite</label><input type="date" name="dueDate"></div><div class="field"><label>Periodo solicitado</label><input name="period" maxlength="100" placeholder="Ej. Diciembre 2026"></div><div class="field"><label>Prioridad</label><select name="priority"><option value="normal">Normal</option><option value="alta">Alta</option></select></div><div class="field full"><label>¿A quiénes se lo pedirás?</label><div class="toolbar"><button type="button" class="btn small" id="select-all-ec">Seleccionar todos</button><button type="button" class="btn small" id="clear-all-ec">Limpiar selección</button></div><div class="request-people" id="bulk-people">'+peopleHtml+'</div></div><div class="field full"><label>Documentos o actividades solicitadas</label><div class="request-catalog">'+catalogHtml+'</div><div class="muted" id="bulk-count">0 documentos seleccionados · '+people.length+' educadores disponibles</div></div><div class="field full"><label>Indicaciones adicionales *</label><textarea name="description" required maxlength="2500" placeholder="Explica qué necesitas, cómo deben prepararlo y cualquier indicación importante."></textarea></div></form><div class="notice">Se generará una solicitud individual para cada EC seleccionado. Ningún archivo o dato se compartirá automáticamente; cada educador decidirá qué enviar.</div>',async d=>{
-  const region=active.find(r=>r.id===d.regionId);const sharedId=sharedRegionId(region);if(!sharedId)throw new Error("Esta microrregión no tiene conexión compartida.");
+  const region=active.find(r=>r.id===d.regionId);const sharedId=sharedIdMap[region.id]||sharedRegionId(region);if(!sharedId)throw new Error("Esta microrregión no tiene conexión compartida.");
   const selectedDocs=[...document.querySelectorAll('#modal-form input[name="requestedDocuments"]:checked')].map(x=>x.value);
   const recipients=[...document.querySelectorAll('#modal-form input[name="recipientUids"]:checked')].map(x=>x.value);
   if(!selectedDocs.length)throw new Error("Selecciona al menos un documento o actividad.");
