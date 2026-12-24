@@ -15,6 +15,8 @@
 @media(max-width:580px){.topbar .brand{gap:7px;font-size:13px}.topbar .brand img{width:32px;height:32px}.top-actions{gap:6px}.top-actions .btn{padding:7px 9px}.page-head{display:block}.page-head>.btn{margin-top:14px}.stats{gap:10px}.card{padding:15px}.stat strong{font-size:25px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.login{grid-template-columns:1fr}.login-art{min-height:250px;padding:28px}.login-art h1{font-size:34px;margin:14px 0}.login-art .login-bottom{display:none}.login-panel{padding:38px 25px}.region-row,.list-row{align-items:flex-start}.region-row>.btn{padding:7px;font-size:12px}}
 
 .ec-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.ec-action{display:flex;align-items:center;gap:9px;text-align:left;padding:12px;border:1px solid var(--line);background:#fff;border-radius:11px;color:var(--ink);font-weight:650}.ec-action:hover{border-color:#8eaa98;background:#f7faf7}.ec-action span:first-child{font-size:19px}.ec-member-actions{display:flex;gap:7px;flex-wrap:wrap}.request-catalog{border:1px solid var(--line);border-radius:11px;padding:12px;max-height:270px;overflow:auto;background:#fbfcfb}.request-category+.request-category{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.request-category>strong{display:block;font-size:13px;margin-bottom:8px;color:var(--green)}.request-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.request-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;padding:7px;border:1px solid var(--line);border-radius:8px;background:#fff}.request-check input{margin-top:3px;accent-color:var(--green)}.request-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;border:1px solid var(--line);border-radius:10px;max-height:190px;overflow:auto}.request-person{display:flex;gap:7px;align-items:center;font-size:13px;padding:7px;background:#fff;border:1px solid var(--line);border-radius:8px}.request-person input{accent-color:var(--green)}@media(max-width:580px){.ec-action-grid,.request-checks,.request-people{grid-template-columns:1fr}}
+
+.educator-region-card{text-align:left;cursor:pointer;transition:transform .15s,border-color .15s}.educator-region-card:hover{transform:translateY(-2px);border-color:#9db7a5}.educator-mini-stats{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0;color:var(--muted);font-size:12px}.educator-mini-stats strong{color:var(--green);font-size:17px;margin-right:4px}.educator-toolbar{margin-top:18px}.educator-member-row{align-items:center}.educator-member-row .row-main{flex:1}.educator-member-row .ec-member-actions{justify-content:flex-end}@media(max-width:650px){.educator-member-row{display:grid}.educator-member-row .ec-member-actions{justify-content:flex-start}.educator-toolbar .search{min-width:100%}}
 </style>
 </head>
 <body>
@@ -163,8 +165,25 @@ function individualRequestModal(region,member,action){
   const localRef=await addDoc(col("requests"),{...local,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});requests.unshift({id:localRef.id,...local});toast(message?"Mensaje privado enviado":visit?"Solicitud de visita enviada":"Solicitud enviada al EC");renderPage();
  },"Enviar");
 }
+function educatorRequestList(member,region){
+ return requests.filter(r=>r.recipientUid===member.id&&(!r.regionId||r.regionId===region.id||r.sharedRegionId===region.sharedRegionId)).sort((a,b)=>dateMs(b.createdAt)-dateMs(a.createdAt));
+}
+function educatorRequestCounts(member,region){
+ const list=educatorRequestList(member,region);
+ const pending=list.filter(r=>!["respondida","enviada","cerrada"].includes(r.status)).length;
+ const answered=list.filter(r=>["respondida","enviada"].includes(r.status)).length;
+ return {list,pending,answered};
+}
+function educatorMeta(member){
+ const level=member.level||member.educationalLevel||member.nivel||member.program||"Nivel no especificado";
+ const community=member.community||member.communityName||member.comunidad||member.locality||"Comunidad no especificada";
+ const plantel=member.schoolName||member.plantel||member.school||member.serviceName||"Plantel no especificado";
+ return {level,community,plantel};
+}
 async function renderEducatorsPage(main){
- main.innerHTML=head("DIRECTORIO","Educadores Comunitarios","Selecciona una microrregión para consultar a sus EC y comunicarte con ellos.")+'<div class="notice">Los educadores se muestran agrupados por microrregión. Desde cada grupo podrás solicitar documentos a uno o varios EC o enviarles mensajes privados. La información de los alumnos nunca se comparte automáticamente.</div><div id="eca-educators-list" class="grid"><div class="card muted">Consultando educadores vinculados…</div></div>';
+ main.innerHTML=head("DIRECTORIO Y ACOMPAÑAMIENTO","Educadores Comunitarios","Directorio, expedientes de seguimiento, solicitudes y comunicación organizados por microrregional.")+
+ '<div class="notice">Cada EC conserva el control de su información. Las solicitudes no abren expedientes ni envían documentos automáticamente: el educador decide qué comparte y cuándo.</div>'+
+ '<div id="eca-educators-list" class="grid"><div class="card muted">Consultando educadores vinculados…</div></div>';
  const groups=[];
  for(const region of regions.filter(r=>r.status!=="archived")){
   try{const result=await getRegionMembers(region);groups.push({region:{...region,sharedRegionId:result.sharedId||sharedRegionId(region)},members:result.members,error:result.error||""});}
@@ -172,17 +191,95 @@ async function renderEducatorsPage(main){
  }
  const host=$("#eca-educators-list");if(!host)return;
  const total=groups.reduce((n,g)=>n+g.members.length,0);
- if(!groups.length){host.innerHTML=empty("▦","Aún no tienes microrregiones activas","Crea o reactiva una microrregión para organizar a tus Educadores Comunitarios.");return;}
- host.innerHTML='<div class="grid stats">'+stat("Microrregiones",groups.length,"▦")+stat("Educadores vinculados",total,"♙")+'</div><div class="grid" id="eca-educator-regions">'+groups.map((g,i)=>'<button type="button" class="card" style="text-align:left;cursor:pointer" data-educator-region="'+i+'"><div class="between"><div class="region-mark">▦</div><span class="pill">'+g.members.length+' educadores</span></div><h3>'+esc(g.region.name)+'</h3><p class="muted">'+esc(g.region.community||g.region.zone||"Comunidad no especificada")+'</p><small>'+(g.error?'No se pudo consultar la lista completa':g.members.length+' integrantes vinculados')+'</small><div class="toolbar"><span class="btn small primary">Ver educadores</span></div></button>').join("")+'</div>';
- host.querySelectorAll("[data-educator-region]").forEach(button=>button.addEventListener("click",()=>renderEducatorRegionPage(main,groups[Number(button.dataset.educatorRegion)])));
+ const unique=new Set(groups.flatMap(g=>g.members.map(m=>m.id))).size;
+ const allReq=requests.filter(r=>groups.some(g=>g.region.id===r.regionId||g.region.sharedRegionId===r.sharedRegionId));
+ const pending=allReq.filter(r=>!["respondida","enviada","cerrada"].includes(r.status)).length;
+ const answered=allReq.filter(r=>["respondida","enviada"].includes(r.status)).length;
+ if(!groups.length){host.innerHTML=empty("▦","Aún no tienes microrregionales activas","Crea o reactiva una microrregional para organizar a tus Educadores Comunitarios.");return;}
+ const regionCards=groups.map((g,i)=>{
+  const ids=new Set(g.members.map(m=>m.id));
+  const reqs=allReq.filter(r=>r.regionId===g.region.id||r.sharedRegionId===g.region.sharedRegionId);
+  const open=reqs.filter(r=>!["respondida","enviada","cerrada"].includes(r.status)).length;
+  return '<button type="button" class="card educator-region-card" data-educator-region="'+i+'"><div class="between"><div class="region-mark">▦</div><span class="pill">'+g.members.length+' educadores</span></div><h3>'+esc(g.region.name)+'</h3><p class="muted">'+esc(g.region.community||g.region.zone||"Comunidad no especificada")+'</p><div class="educator-mini-stats"><span><strong>'+ids.size+'</strong> integrantes</span><span><strong>'+open+'</strong> solicitudes abiertas</span></div><span class="btn small primary">Abrir microrregional →</span>'+(g.error?'<small class="muted">Aviso: lista consultada parcialmente</small>':'')+'</button>';
+ }).join("");
+ host.innerHTML='<div class="grid stats">'+stat("Microrregionales activas",groups.length,"▦")+stat("Educadores vinculados",total,"♙")+stat("Solicitudes pendientes",pending,"✉")+stat("Solicitudes atendidas",answered,"✓")+'</div>'+
+ '<div class="toolbar educator-toolbar"><input class="search" id="educator-search" placeholder="Buscar educador o microrregional…"><select class="search" id="educator-region-filter" style="max-width:240px;flex:0"><option value="">Todas las microrregionales</option>'+groups.map((g,i)=>'<option value="'+i+'">'+esc(g.region.name)+'</option>').join("")+'</select></div>'+
+ '<div class="section-title"><div><h2>Mis microrregionales</h2><p>Abre un grupo para consultar integrantes y realizar acciones.</p></div></div><div class="grid" id="eca-educator-regions">'+regionCards+'</div>'+
+ '<div class="section-title"><div><h2>Seguimiento de solicitudes</h2><p>Consulta respuestas y pendientes sin entrar a cada microrregional.</p></div><button class="btn small" data-page="solicitudes">Ver todas</button></div>'+
+ '<div class="table-wrap"><table class="table"><thead><tr><th>Solicitud</th><th>Educador</th><th>Microrregional</th><th>Fecha límite</th><th>Estado</th><th></th></tr></thead><tbody id="educator-request-rows">'+educatorRequestRows(allReq.slice().sort((a,b)=>dateMs(b.createdAt)-dateMs(a.createdAt)).slice(0,12),groups)+'</tbody></table></div>';
+ const filter=()=>{const term=$("#educator-search").value.trim().toLocaleLowerCase("es-MX"),selected=$("#educator-region-filter").value;const filtered=groups.map((g,i)=>({...g,index:i})).filter(g=>(selected===""||selected===String(g.index))&&(!term||(g.region.name+" "+g.region.community+" "+g.region.zone+" "+g.members.map(m=>m.name||m.displayName||"").join(" ")).toLocaleLowerCase("es-MX").includes(term)));$("#eca-educator-regions").innerHTML=filtered.map(g=>regionCardsForFilter(g,allReq)).join("")||empty("⌕","Sin coincidencias","Prueba con otro nombre o microrregional.");bindEducatorRegionCards(main,groups);};
+ $("#educator-search").addEventListener("input",filter);$("#educator-region-filter").addEventListener("change",filter);
+ bindEducatorRegionCards(main,groups);
+ bindRequestButtons();
+ main.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
+}
+function regionCardsForFilter(g,allReq){
+ const reqs=allReq.filter(r=>r.regionId===g.region.id||r.sharedRegionId===g.region.sharedRegionId);
+ const open=reqs.filter(r=>!["respondida","enviada","cerrada"].includes(r.status)).length;
+ return '<button type="button" class="card educator-region-card" data-educator-region="'+g.index+'"><div class="between"><div class="region-mark">▦</div><span class="pill">'+g.members.length+' educadores</span></div><h3>'+esc(g.region.name)+'</h3><p class="muted">'+esc(g.region.community||g.region.zone||"Comunidad no especificada")+'</p><div class="educator-mini-stats"><span><strong>'+g.members.length+'</strong> integrantes</span><span><strong>'+open+'</strong> solicitudes abiertas</span></div><span class="btn small primary">Abrir microrregional →</span></button>';
+}
+function bindEducatorRegionCards(main,groups){
+ main.querySelectorAll("[data-educator-region]").forEach(button=>button.addEventListener("click",()=>renderEducatorRegionPage(main,groups[Number(button.dataset.educatorRegion)])));
+}
+function educatorRequestRows(items,groups){
+ return items.length?items.map(r=>{
+  const group=groups.find(g=>g.region.id===r.regionId||g.region.sharedRegionId===r.sharedRegionId);
+  const member=group?.members.find(m=>m.id===r.recipientUid);
+  return '<tr><td><strong>'+esc(r.title||"Solicitud")+'</strong><div class="muted">'+esc(r.type||"Solicitud")+'</div></td><td>'+esc(r.recipientName||member?.name||"—")+'</td><td>'+esc(r.regionName||group?.region.name||"—")+'</td><td>'+esc(fmt(r.dueDate))+'</td><td><span class="pill '+(["mas_tiempo"].includes(r.status)?"amber":"")+'">'+requestStatus(r.status)+'</span></td><td><button class="btn small" data-request="'+esc(r.id)+'">Abrir</button></td></tr>';
+ }).join(""):'<tr><td colspan="6"><div class="empty">Todavía no hay solicitudes registradas.</div></td></tr>';
 }
 function renderEducatorRegionPage(main,group){
  const {region,members,error}=group;
- const memberCards=members.length?members.map(member=>'<div class="list-row"><div class="row-main"><div class="region-mark">'+esc(initials(member.name||"EC"))+'</div><div><strong>'+esc(member.name||"Educador Comunitario")+'</strong><small>Integrante de '+esc(region.name)+'</small><small>Vinculación activa</small></div></div><button type="button" class="btn small primary" data-educator-contact="'+esc(member.id)+'">Solicitar o comunicarme</button></div>').join(""):empty("♙","No hay educadores vinculados","Cuando un EC acepte la invitación a esta microrregión, aparecerá en esta lista.");
- main.innerHTML=head("EDUCADORES","Microrregión: "+esc(region.name),"Educadores vinculados y herramientas de comunicación.",'<button class="btn" id="back-educator-regions">← Todas las microrregiones</button>')+'<div class="grid stats">'+stat("Educadores vinculados",members.length,"♙")+stat("Comunidad",region.community||"Sin especificar","⌖")+'</div><div class="toolbar"><button type="button" class="btn primary" id="educator-bulk-request" '+(members.length?"":"disabled")+'>Solicitar documentación a varios</button></div>'+(error?'<div class="notice warn">Aviso al consultar integrantes: '+esc(error)+'</div>':'')+'<div class="section-title"><div><h2>Integrantes ('+members.length+')</h2><p>Selecciona un educador para solicitarle documentos, agendar una visita o enviarle un mensaje privado.</p></div></div><div class="grid">'+memberCards+'</div>';
+ const allRegionRequests=requests.filter(r=>r.regionId===region.id||r.sharedRegionId===region.sharedRegionId);
+ const pending=allRegionRequests.filter(r=>!["respondida","enviada","cerrada"].includes(r.status)).length;
+ const memberCards=members.length?members.map(member=>{
+  const meta=educatorMeta(member),counts=educatorRequestCounts(member,region);
+  return '<article class="list-row educator-member-row"><div class="row-main"><div class="region-mark">'+esc(initials(member.name||member.displayName||"EC"))+'</div><div><strong>'+esc(member.name||member.displayName||"Educador Comunitario")+'</strong><small>'+esc(meta.community)+' · '+esc(meta.level)+'</small><small>'+esc(meta.plantel)+' · '+counts.pending+' solicitudes pendientes</small></div></div><div class="ec-member-actions"><button type="button" class="btn small" data-educator-profile="'+esc(member.id)+'">Expediente</button><button type="button" class="btn small primary" data-educator-contact="'+esc(member.id)+'">Contactar</button></div></article>';
+ }).join(""):empty("♙","No hay educadores vinculados","Cuando un EC acepte la invitación a esta microrregional, aparecerá en esta lista.");
+ main.innerHTML=head("DIRECTORIO DE EDUCADORES","Microrregional: "+esc(region.name),"Consulta a los integrantes, revisa su seguimiento y comunícate con ellos.",'<button class="btn" id="back-educator-regions">← Todas las microrregionales</button>')+
+ '<div class="grid stats">'+stat("Educadores vinculados",members.length,"♙")+stat("Solicitudes abiertas",pending,"✉")+stat("Solicitudes registradas",allRegionRequests.length,"▤")+stat("Comunidad",esc(region.community||"Sin especificar"),"⌖")+'</div>'+
+ '<div class="toolbar"><input class="search" id="region-educator-search" placeholder="Buscar por nombre, comunidad o nivel…"><button type="button" class="btn primary" id="educator-bulk-request" '+(members.length?"":"disabled")+' >＋ Solicitar documentación</button><button type="button" class="btn" id="educator-bulk-message" '+(members.length?"":"disabled")+' >✉ Comunicado a varios</button></div>'+
+ (error?'<div class="notice warn">Aviso al consultar integrantes: '+esc(error)+'</div>':'')+
+ '<div class="section-title"><div><h2>Integrantes ('+members.length+')</h2><p>Abre el expediente de un EC o selecciona varios para enviar una solicitud.</p></div><span class="pill">Microrregional activa</span></div>'+
+ '<div class="grid" id="educator-members">'+memberCards+'</div>'+
+ '<div class="section-title"><div><h2>Solicitudes de esta microrregional</h2><p>Historial reciente de solicitudes y respuestas.</p></div></div>'+
+ '<div class="table-wrap"><table class="table"><thead><tr><th>Solicitud</th><th>Educador</th><th>Fecha límite</th><th>Estado</th><th></th></tr></thead><tbody>'+educatorRequestRows(allRegionRequests.slice().sort((a,b)=>dateMs(b.createdAt)-dateMs(a.createdAt)).slice(0,20),[group])+'</tbody></table></div>';
  $("#back-educator-regions")?.addEventListener("click",()=>renderEducatorsPage(main));
  $("#educator-bulk-request")?.addEventListener("click",()=>requestModal(region.id));
+ $("#educator-bulk-message")?.addEventListener("click",()=>educatorGroupMessageModal(region,members));
+ $("#region-educator-search")?.addEventListener("input",e=>{const term=e.target.value.toLocaleLowerCase("es-MX");main.querySelectorAll(".educator-member-row").forEach(row=>row.classList.toggle("hidden",!row.textContent.toLocaleLowerCase("es-MX").includes(term)))});
  main.querySelectorAll("[data-educator-contact]").forEach(button=>button.addEventListener("click",()=>{const member=members.find(m=>m.id===button.dataset.educatorContact);if(member)educatorActions(region,member)}));
+ main.querySelectorAll("[data-educator-profile]").forEach(button=>button.addEventListener("click",()=>{const member=members.find(m=>m.id===button.dataset.educatorProfile);if(member)educatorProfileModal(region,member)}));
+ bindRequestButtons();
+}
+function educatorProfileModal(region,member){
+ const meta=educatorMeta(member),counts=educatorRequestCounts(member,region),history=counts.list;
+ const historyHtml=history.length?history.slice(0,10).map(r=>'<div class="activity-line"><span class="dot"></span><div><strong>'+esc(r.title||"Solicitud")+'</strong><small>'+esc(requestStatus(r.status))+' · '+fmt(r.createdAt)+'</small><button type="button" class="btn small" data-profile-request="'+esc(r.id)+'">Abrir seguimiento</button></div></div>').join(""):'<p class="muted">Todavía no hay solicitudes para este educador.</p>';
+ const html='<div class="profile-card"><div class="profile-avatar">'+esc(initials(member.name||member.displayName||"EC"))+'</div><div><strong>'+esc(member.name||member.displayName||"Educador Comunitario")+'</strong><div class="muted">'+esc(region.name)+'</div><span class="pill">Integrante vinculado</span></div></div>'+
+ '<div class="grid stats" style="margin-top:16px">'+stat("Solicitudes",history.length,"▤")+stat("Pendientes",counts.pending,"◷")+'</div>'+
+ '<div class="section-title"><h2>Información disponible</h2></div><div class="card"><p><strong>Comunidad:</strong> '+esc(meta.community)+'</p><p><strong>Nivel educativo:</strong> '+esc(meta.level)+'</p><p><strong>Plantel:</strong> '+esc(meta.plantel)+'</p><p><strong>Correo:</strong> '+esc(member.email||member.emailAddress||"No compartido")+'</p><p><strong>Teléfono:</strong> '+esc(member.phone||member.telephone||"No compartido")+'</p></div>'+
+ '<div class="section-title"><h2>Historial de seguimiento</h2></div><div class="card activity">'+historyHtml+'</div>'+
+ '<div class="notice">La ficha solo muestra los datos que el educador proporcionó al incorporarse y la actividad registrada en esta microrregional. No se consulta información privada de su plantel.</div>';
+ showModal("Expediente de seguimiento",html,async()=>{},"Cerrar");$("#modal-save").classList.add("hidden");$("#modal-cancel").textContent="Cerrar";
+ document.querySelectorAll("[data-profile-request]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.profileRequest;$("#modal-root").innerHTML="";requestDetail(id)}));
+ const actions=$(".modal-actions"),contact=document.createElement("button");contact.className="btn primary";contact.textContent="Solicitar o comunicarme";contact.onclick=()=>educatorActions(region,member);actions.prepend(contact);
+}
+function educatorGroupMessageModal(region,members){
+ const people=members.map(m=>'<label class="request-person"><input type="checkbox" name="recipientUids" value="'+esc(m.id)+'"><span>'+esc(m.name||m.displayName||"Educador Comunitario")+'</span></label>').join("");
+ showModal("Comunicado a educadores",'<form id="modal-form" class="form-grid"><div class="field full"><label>Asunto *</label><input name="title" required maxlength="120" placeholder="Ej. Aviso de reunión microrregional"></div><div class="field full"><label>Destinatarios</label><div class="toolbar"><button type="button" class="btn small" id="group-msg-all">Seleccionar todos</button><button type="button" class="btn small" id="group-msg-none">Limpiar</button></div><div class="request-people" id="group-msg-people">'+people+'</div></div><div class="field full"><label>Mensaje *</label><textarea name="description" required maxlength="3000" rows="4"></textarea></div></form><div class="notice">Se enviará un mensaje individual a cada EC seleccionado; los destinatarios no verán las respuestas de los demás.</div>',async d=>{
+  const selected=[...document.querySelectorAll('#modal-form input[name="recipientUids"]:checked')].map(x=>x.value);
+  if(!selected.length)throw new Error("Selecciona al menos un educador.");
+  const sharedId=sharedRegionId(region);if(!sharedId)throw new Error("No se encontró la conexión compartida de esta microrregional.");
+  for(const member of members.filter(m=>selected.includes(m.id))){
+   const payload={title:d.title,type:"Mensaje privado",actionKey:"message",requestMode:"individual",requestedItems:"Mensaje privado",description:d.description,ownerUid:uid(),ownerName:user.displayName||"ECA",regionId:sharedId,regionName:region.name,recipientUid:member.id,recipientName:member.name||member.displayName||"Educador Comunitario",status:"pendiente",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+   const sharedRef=await addDoc(collection(db,"microregions",sharedId,"requests"),payload);
+   const local={...payload,regionId:region.id,sharedRegionId:sharedId,sharedRequestId:sharedRef.id,status:"recibida",createdAt:new Date()};
+   const localRef=await addDoc(col("requests"),{...local,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});requests.unshift({id:localRef.id,...local});
+  }
+  toast("Comunicado enviado individualmente a "+selected.length+" educador(es).");renderPage();
+ },"Enviar comunicado");
+ $("#group-msg-all")?.addEventListener("click",()=>document.querySelectorAll('#group-msg-people input').forEach(x=>x.checked=true));
+ $("#group-msg-none")?.addEventListener("click",()=>document.querySelectorAll('#group-msg-people input').forEach(x=>x.checked=false));
 }
 function renderCommunitiesPage(main){
  const entries=communityEntries();
