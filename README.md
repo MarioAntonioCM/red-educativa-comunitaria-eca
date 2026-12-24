@@ -19,7 +19,8 @@ Aplicación web progresiva (PWA) para coordinación de microrregiones y seguimie
 - Registro de información de APEC, asambleas, mesa directiva y convenios.
 - Seguimiento de acuerdos, proyectos comunitarios, redes de aprendizaje y formación de la ECA.
 - Preparación de concentrados y reportes para ECAR (sin envío automático).
-- Registro de solicitudes internas con tipo, prioridad, microrregión y fecha límite.
+- Solicitudes a EC vinculados, individuales o en paquetes de varios documentos, con catálogo de control escolar, expedientes, planeación, RT, RO, RPA, proyectos comunitarios y evidencias.
+- Selección de microrregión y destinatario, periodo, fecha límite, prioridad e instrucciones; consulta de respuestas y archivos compartidos por los EC cuando estén disponibles.
 - Panel con indicadores y actividad reciente.
 - Diseño adaptable a celular y escritorio.
 - Instalación como PWA y caché básica de la aplicación.
@@ -33,9 +34,9 @@ En esta entrega:
 - Los registros de microrregiones, comunidades, visitas, fichas documentales, colegiados, APEC, acuerdos, proyectos, formación, reportes y solicitudes se guardan en Firestore dentro del espacio privado de la cuenta ECA.
 - Los registros documentales son fichas de control; todavía no se cargan ni transfieren archivos.
 - El directorio EC todavía no recibe vínculos reales.
-- Las solicitudes todavía no se envían a la aplicación EC.
+- Las solicitudes de documentos se publican en la microrregión compartida para que los EC destinatarios puedan consultarlas. La captura, generación y carga de archivos desde EC requiere que la versión EC implemente ese flujo; esta actualización no modifica la aplicación EC.
 - No se generan invitaciones operativas ni se comparten archivos.
-- No hay notificaciones push ni sincronización entre aplicaciones todavía.
+- La solicitud se consulta desde el flujo de solicitudes compartidas de la aplicación EC; las notificaciones push del sistema operativo no están incluidas en esta entrega.
 
 La interfaz informa expresamente cuando una acción aún no está conectada, para evitar dar por enviado algo que no se ha enviado. El EC conservará siempre el control para aceptar vínculos, preparar documentos y autorizar qué comparte.
 
