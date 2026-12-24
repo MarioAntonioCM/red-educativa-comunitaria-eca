@@ -19,7 +19,8 @@ Aplicación web progresiva (PWA) para coordinación de microrregiones y seguimie
 - Registro de información de APEC, asambleas, mesa directiva y convenios.
 - Seguimiento de acuerdos, proyectos comunitarios, redes de aprendizaje y formación de la ECA.
 - Preparación de concentrados y reportes para ECAR (sin envío automático).
-- Registro de solicitudes internas con tipo, prioridad, microrregión y fecha límite.
+- Acciones individuales por Educador Comunitario vinculado: solicitudes de RT, RO, RPA, expedientes, listas de asistencia, población escolar, avance de proyecto, visitas microrregionales y mensajes privados.
+- Solicitudes grupales de documentos: selección de microrregión, varios EC destinatarios, catálogo de documentos, periodo, fecha límite e indicaciones.
 - Panel con indicadores y actividad reciente.
 - Diseño adaptable a celular y escritorio.
 - Instalación como PWA y caché básica de la aplicación.
