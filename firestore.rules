@@ -1,35 +1,106 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Perfil privado: cada cuenta ECA administra únicamente su propio espacio.
-    match /users/{userId} {
-      allow read, create, update, delete: if request.auth != null
-        && request.auth.uid == userId;
+    function signedIn() { return request.auth != null; }
+    function isECA() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function isMember(regionId) {
+      return signedIn() && exists(/databases/$(database)/documents/microregions/$(regionId)/members/$(request.auth.uid));
+    }
+    function isRegionOwner(regionId) {
+      return isECA()
+        && get(/databases/$(database)/documents/microregions/$(regionId)).data.ownerUid == request.auth.uid;
+    }
 
-      // Registros internos de organización y acompañamiento ECA.
-      // No habilita acceso de EC ni intercambio entre cuentas.
+    match /users/{userId} {
+      allow read, create, update, delete: if signedIn() && request.auth.uid == userId;
       match /{collectionName}/{recordId} {
-        allow read, create, update, delete: if request.auth != null
+        allow read, create, update, delete: if signedIn()
           && request.auth.uid == userId
           && collectionName in [
-            'regions',
-            'requests',
-            'communities',
-            'visits',
-            'documents',
-            'collegiates',
-            'apec',
-            'agreements',
-            'projects',
-            'training',
-            'reports'
+            'regions', 'requests', 'communities', 'visits', 'documents',
+            'collegiates', 'apec', 'agreements', 'projects', 'training', 'reports'
           ];
       }
     }
 
-    // Denegar por defecto cualquier ruta no contemplada.
-    match /{document=**} {
-      allow read, write: if false;
+    // Microrregiones creadas y administradas por una cuenta ECA.
+    match /microregions/{regionId} {
+      allow create: if isECA() && request.resource.data.ownerUid == request.auth.uid;
+      allow get: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isMember(regionId);
+      allow list: if false;
+      allow update, delete: if isECA() && resource.data.ownerUid == request.auth.uid;
+      match /members/{memberUid} {
+        allow get: if (signedIn() && request.auth.uid == memberUid) || isRegionOwner(regionId) || isMember(regionId);
+        allow list: if isRegionOwner(regionId) || isMember(regionId);
+        allow create: if signedIn() && request.auth.uid == memberUid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.role == 'miembro'
+          && exists(/databases/$(database)/documents/microregionInvitations/$(request.resource.data.inviteCode))
+          && get(/databases/$(database)/documents/microregionInvitations/$(request.resource.data.inviteCode)).data.regionId == regionId
+          && get(/databases/$(database)/documents/microregionInvitations/$(request.resource.data.inviteCode)).data.active == true;
+        allow update: if signedIn() && request.auth.uid == memberUid
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+        allow delete: if isRegionOwner(regionId);
+      }
+      match /requests/{requestId} {
+        allow create: if isRegionOwner(regionId)
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.regionId == regionId;
+        allow get, list: if isRegionOwner(regionId)
+          || (isMember(regionId) && (resource.data.recipientUid == request.auth.uid || resource.data.recipientUid == 'all'));
+        allow update, delete: if isRegionOwner(regionId);
+        match /responses/{responseId} {
+          allow create: if isMember(regionId)
+            && request.resource.data.ecUid == request.auth.uid
+            && responseId == request.auth.uid;
+          allow get, list: if isRegionOwner(regionId)
+            || (isMember(regionId) && responseId == request.auth.uid);
+          allow update, delete: if false;
+        }
+      }
     }
+
+    match /microregionInvitations/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isECA() && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.active == true;
+      allow update, delete: if isECA() && resource.data.ownerUid == request.auth.uid;
+    }
+    match /userMicroregions/{userId}/regions/{regionId} {
+      allow get, list: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId && isMember(regionId)
+        && request.resource.data.regionId == regionId && request.resource.data.role == 'miembro';
+      allow update, delete: if false;
+    }
+
+    // Espacios de colaboración exclusivos de cuentas ECA autenticadas con Google.
+    match /ecaCommunityPosts/{postId} {
+      allow read: if isECA();
+      allow create: if isECA() && request.resource.data.authorUid == request.auth.uid;
+      allow update, delete: if isECA() && resource.data.authorUid == request.auth.uid;
+    }
+    match /ecaSharedResources/{resourceId} {
+      allow read: if isECA();
+      allow create: if isECA() && request.resource.data.authorUid == request.auth.uid;
+      allow update, delete: if isECA() && resource.data.authorUid == request.auth.uid;
+    }
+
+    match /ecaWorkGroups/{groupId} {
+      allow read: if isECA();
+      allow create: if isECA() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isECA() && resource.data.ownerUid == request.auth.uid;
+      match /messages/{messageId} {
+        allow read: if isECA();
+        allow create: if isECA() && request.resource.data.authorUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} { allow read, write: if false; }
   }
 }
