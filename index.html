@@ -159,7 +159,7 @@ function individualRequestModal(region,member,action){
   const sharedId=sharedRegionId(region);if(!sharedId)throw new Error("La microrregión no tiene conexión compartida.");
   const requestedItems=d.requestedItems||action.label;
   const payload={title:d.title,type:action.type,actionKey:action.key,requestMode:"individual",period:d.period||"",dueDate:d.dueDate||"",visitDate:d.visitDate||"",visitTime:d.visitTime||"",place:d.place||"",requestedItems,description:d.description,ownerUid:uid(),ownerName:user.displayName||"ECA",regionId:sharedId,regionName:region.name,recipientUid:member.id,recipientName:member.name||"Educador Comunitario",status:"pendiente",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
-  const sharedRef=await addDoc(collection(db,"microregions",region.sharedRegionId,"requests"),payload);
+  const sharedRef=await addDoc(collection(db,"microregions",sharedId,"requests"),payload);
   const local={...payload,regionId:region.id,sharedRegionId:sharedId,sharedRequestId:sharedRef.id,status:"recibida",createdAt:new Date()};
   const localRef=await addDoc(col("requests"),{...local,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});requests.unshift({id:localRef.id,...local});toast(message?"Mensaje privado enviado":visit?"Solicitud de visita enviada":"Solicitud enviada al EC");renderPage();
  },"Enviar");
@@ -205,7 +205,7 @@ async function requestModal(){
   if(!selectedMembers.length)throw new Error("No se encontraron los educadores seleccionados.");
   for(const member of selectedMembers){
    const payload={title:d.title,type:"Paquete de documentación",requestMode:"paquete",requestedDocuments:selectedDocs,requestedItems:selectedDocs.join("\n"),period:d.period||"",dueDate:d.dueDate||"",priority:d.priority||"normal",description:d.description,ownerUid:uid(),ownerName:user.displayName||"ECA",regionId:sharedId,regionName:region.name,recipientUid:member.id,recipientName:member.name||"Educador Comunitario",status:"pendiente",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
-   const sharedRef=await addDoc(collection(db,"microregions",region.sharedRegionId,"requests"),payload);
+   const sharedRef=await addDoc(collection(db,"microregions",sharedId,"requests"),payload);
    const local={...payload,regionId:region.id,sharedRegionId:sharedId,sharedRequestId:sharedRef.id,status:"recibida",createdAt:new Date()};
    const localRef=await addDoc(col("requests"),{...local,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});requests.unshift({id:localRef.id,...local});
   }
