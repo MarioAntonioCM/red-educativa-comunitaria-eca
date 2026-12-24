@@ -3,7 +3,7 @@ on:
   push:
     branches: [presentacion-integral-eca]
   pull_request:
-    branches: [presentacion-integral-eca]
+    branches: [main]
   workflow_dispatch:
 jobs:
   syntax:
